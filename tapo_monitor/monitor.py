@@ -300,7 +300,8 @@ def person_box_height_fraction(score, image, size_fn=None):
         return None
 
 
-def collect_detections(events, last_seen, strict_people=True, profile=None, event_seen=None):
+def collect_detections(events, last_seen, strict_people=True, profile=None, event_seen=None,
+                       alert_types=None):
     """Return (alertable, new_watermark).
 
     ``alertable`` is a list of (event, event_type) for events newer than ``last_seen``
@@ -344,7 +345,10 @@ def collect_detections(events, last_seen, strict_people=True, profile=None, even
             flags["person"], flags["unknown_bits"], ev.get("alarm_type"),
             len(faces), lens, etype or "drop",
         )
-        if etype:
+        # detection.alert_types: candidates outside this camera's configured
+        # list are logged above but never alertable. This also gates every
+        # motion-triggered sampler/SD path, which keys off this list.
+        if etype and (alert_types is None or etype in alert_types):
             alertable.append((ev, etype))
     return alertable, (camera.newest_start(fresh) or last_seen)
 
@@ -918,7 +922,8 @@ def run_monitor(cam, cfg, last_seen, *, now, groq_key, telegram_token, telegram_
 
     alertable, watermark = collect_detections(
         events, last_seen, cfg.detection.strict_people,
-        profile=getattr(cfg, "event_profile", None), event_seen=event_seen)
+        profile=getattr(cfg, "event_profile", None), event_seen=event_seen,
+        alert_types=getattr(cfg.detection, "alert_types", None))
     if mute:
         return watermark          # outside window: drain silently, no grab/score/alert
     ctx = RunContext(

@@ -67,6 +67,9 @@ class WeatherConfig:
 class DetectionConfig:
     sources: list[str] = field(default_factory=lambda: ["getevents"])
     strict_people: bool = True
+    # Event types allowed to alert for this camera: classified candidates
+    # not listed here are logged but never alertable. Empty = nothing alerts.
+    alert_types: tuple = ("person", "vehicle", "motion", "pet", "tamper")
 
 
 @dataclass
@@ -877,7 +880,11 @@ def _detection(data, where):
     strict_people = d.get("strict_people", True)
     if not isinstance(strict_people, bool):
         raise ConfigError(f"{where}: detection.strict_people must be a boolean")
-    return DetectionConfig(sources=list(sources), strict_people=strict_people)
+    alert_types = d.get("alert_types", ("person", "vehicle", "motion", "pet", "tamper"))
+    _check_subset(list(alert_types), {"person", "vehicle", "motion", "pet", "tamper"},
+                  "detection.alert_types", where)
+    return DetectionConfig(sources=list(sources), strict_people=strict_people,
+                           alert_types=tuple(alert_types))
 
 
 def _battery_wake(data, where):

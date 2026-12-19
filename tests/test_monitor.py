@@ -49,6 +49,27 @@ def test_collect_detections_keeps_motion_when_not_strict():
     assert [t for _e, t in alertable] == ["motion"]
 
 
+def test_collect_detections_alert_types_filters_unlisted():
+    # Only the configured types alert; the watermark still advances past the rest.
+    events = [{"start_time": 10, "event_type": "motion"},
+              {"start_time": 11, "event_type": "personDetection"}]
+    alertable, watermark = monitor.collect_detections(
+        events, last_seen=0, alert_types=("person",))
+    assert [t for _e, t in alertable] == ["person"]
+    assert watermark == 11
+
+
+def test_detection_alert_types_parsed_and_validated():
+    cam = config.load_config_from_dict(
+        {"cameras": [{"name": "x", "host": "192.0.2.1",
+                      "detection": {"alert_types": ["person"]}}]}).cameras[0]
+    assert cam.detection.alert_types == ("person",)
+    with pytest.raises(config.ConfigError):
+        config.load_config_from_dict(
+            {"cameras": [{"name": "x", "host": "192.0.2.1",
+                          "detection": {"alert_types": ["bogus"]}}]})
+
+
 def test_collect_detections_empty_advances_nothing():
     alertable, watermark = monitor.collect_detections([], last_seen=500)
     assert alertable == []
